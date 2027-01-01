@@ -1,0 +1,44 @@
+<!doctype html><html lang="id"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;700&display=swap"><link rel="stylesheet" href="style.css">
+<title>NontonKu</title>
+<header><h1>NontonKu</h1><input id="q" placeholder="Cari judul atau genre"><div class="row" id="tabs"></div></header>
+<main id="app"></main>
+<script src="data.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/hls.js/1.5.13/hls.min.js"></script>
+<script>
+const $=s=>document.querySelector(s),F=window.FILMS||[];
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const get=(k,d)=>{try{return JSON.parse(localStorage[k])??d}catch{return d}},put=(k,v)=>{try{localStorage[k]=JSON.stringify(v)}catch{}};
+let fav=get('fav',[]),seen=get('seen',{}),last=get('last',[]),tab='Semua';
+const card=f=>`<button class="glass card" data-id="${esc(f.id)}"><div class="poster" data-p="${esc(f.poster)}"></div><b>${esc(f.title)}</b><small>${esc(f.type)}, ${f.eps.length} episode</small></button>`;
+function paint(){document.querySelectorAll('[data-p]').forEach(e=>{if(e.dataset.p)e.style.backgroundImage=`url("${encodeURI(e.dataset.p)}")`});
+ document.querySelectorAll('[data-id]').forEach(e=>e.onclick=()=>location.hash=e.dataset.id+'/'+(seen[e.dataset.id]?.ep||0))}
+function home(){
+ $('#tabs').innerHTML=['Semua','Drama','Anime','Film','Favorit'].map(t=>`<button class="${t==tab?'on':''}">${t}</button>`).join('')+'<button>Acak</button>';
+ [...$('#tabs').children].forEach(b=>b.onclick=()=>{if(b.textContent=='Acak'){if(F.length)location.hash=F[Math.random()*F.length|0].id+'/0';return}tab=b.textContent;location.hash='';home()});
+ const q=$('#q').value.toLowerCase();
+ const list=F.filter(f=>(tab=='Semua'||f.type==tab||tab=='Favorit'&&fav.includes(f.id))&&(f.title+' '+f.genre).toLowerCase().includes(q));
+ const cont=last.map(i=>F.find(f=>f.id==i)).filter(Boolean);
+ $('#app').innerHTML=(cont.length&&tab=='Semua'&&!q?`<h2>Lanjutkan menonton</h2><div class="grid">${cont.slice(0,4).map(card).join('')}</div><h2>Semua judul</h2>`:'')+(list.length?`<div class="grid">${list.map(card).join('')}</div>`:'<div class="glass">Belum ada judul di sini. Coba kata atau kategori lain.</div>');
+ paint()}
+function watch(f,n){
+ const e=f.eps[n]; if(!e)return home();
+ const key=f.id+'/'+n;let u=e.url,y=u.match(/(?:youtu\.be\/|v=|shorts\/)([\w-]{11})/),d=u.match(/drive\.google\.com\/file\/d\/([\w-]+)/);
+ if(y)u='https://www.youtube.com/embed/'+y[1];if(d)u=`https://drive.google.com/file/d/${d[1]}/preview`;
+ const direct=!y&&!d&&/\.(mp4|webm|m3u8)(\?|$)/i.test(u),safe=/^(https?:\/\/|[\w.\/-]+$)/i.test(u)?esc(u):'';
+ seen[f.id]={ep:n,done:[...new Set([...(seen[f.id]?.done||[]),n])]};last=[f.id,...last.filter(i=>i!=f.id)].slice(0,8);put('seen',seen);put('last',last);
+ $('#app').innerHTML=`${direct?'<video controls autoplay playsinline></video>':`<iframe src="${safe}" allowfullscreen allow="autoplay; encrypted-media; picture-in-picture"></iframe>`}
+ <div class="row"><button id="back">Beranda</button><button id="prev">Sebelumnya</button><button id="next">Berikutnya</button><button id="fav" class="${fav.includes(f.id)?'on':''}">Favorit</button><button id="share">Salin tautan</button>${direct?'<button id="skip">Lewati intro +85 dtk</button><select id="speed" aria-label="Kecepatan"><option>1</option><option>1.25</option><option>1.5</option><option>2</option><option>0.75</option></select>':''}</div>
+ <div class="glass"><h2>${esc(f.title)}, ${esc(e.name)}</h2><small>${esc(f.genre)}</small><p>${esc(f.desc)}</p></div>
+ <div class="row">${f.eps.map((x,i)=>`<button data-e="${i}" class="${i==n?'on':''}">${esc(x.name)}${seen[f.id].done.includes(i)&&i!=n?' ✓':''}</button>`).join('')}</div>`;
+ const go=i=>{if(f.eps[i])location.hash=f.id+'/'+i};
+ $('#back').onclick=()=>location.hash='';$('#prev').onclick=()=>go(n-1);$('#next').onclick=()=>go(n+1);
+ document.querySelectorAll('[data-e]').forEach(b=>b.onclick=()=>go(+b.dataset.e));
+ $('#fav').onclick=ev=>{fav=fav.includes(f.id)?fav.filter(i=>i!=f.id):[...fav,f.id];put('fav',fav);ev.target.classList.toggle('on')};
+ $('#share').onclick=ev=>navigator.clipboard?.writeText(location.href).then(()=>ev.target.textContent='Tautan disalin');
+ const v=$('video');if(v&&safe){if(/\.m3u8/i.test(u)&&window.Hls&&Hls.isSupported()){const h=new Hls;h.loadSource(u);h.attachMedia(v)}else v.src=u;
+  v.onloadedmetadata=()=>{v.currentTime=get('t:'+key,0)};v.ontimeupdate=()=>{if(v.currentTime>5)put('t:'+key,v.currentTime)};
+  v.onended=()=>{put('t:'+key,0);go(n+1)};$('#skip').onclick=()=>v.currentTime+=85;$('#speed').onchange=ev=>v.playbackRate=+ev.target.value}
+ scrollTo(0,0)}
+function route(){const[id,n]=location.hash.slice(1).split('/'),f=F.find(x=>x.id==id);f?watch(f,+n||0):home()}
+$('#q').oninput=()=>{location.hash='';home()};onhashchange=route;home();route();
+</script>

@@ -1,0 +1,25 @@
+<!doctype html><html lang="id"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;700&display=swap"><link rel="stylesheet" href="style.css">
+<title>Admin NontonKu</title>
+<main><h1>Admin (simpan privat)</h1>
+<div class="glass"><select id="pick" aria-label="Pilih judul"></select>
+<input id="title" placeholder="Judul"><select id="type" aria-label="Kategori"><option>Drama</option><option>Anime</option><option>Film</option></select>
+<input id="genre" placeholder="Genre"><input id="poster" placeholder="URL poster (opsional)"><textarea id="desc" placeholder="Sinopsis"></textarea>
+<textarea id="eps" rows="6" placeholder="Satu episode per baris: Nama | URL video&#10;Episode 1 | https://..."></textarea>
+<div class="row"><button class="on" id="save">Simpan judul</button><button id="del">Hapus judul</button><button id="dl">Unduh data.js</button></div><p id="msg" role="status"></p></div></main>
+<script src="data.js"></script>
+<script>
+const $=s=>document.querySelector('#'+s);let F=window.FILMS||[],armed;
+try{F=JSON.parse(localStorage.draft)||F}catch{}
+const keys=['title','type','genre','poster','desc'];
+const keep=m=>{try{localStorage.draft=JSON.stringify(F)}catch{}$('msg').textContent=m};
+function list(id=''){$('pick').innerHTML='';$('pick').add(new Option('Judul baru',''));F.forEach(f=>$('pick').add(new Option(f.title,f.id)));$('pick').value=id;fill()}
+function fill(){const f=F.find(x=>x.id==$('pick').value);keys.forEach(k=>$(k).value=f?f[k]:k=='type'?'Drama':'');$('eps').value=f?f.eps.map(e=>e.name+' | '+e.url).join('\n'):'';armed=0}
+$('pick').onchange=fill;
+$('save').onclick=()=>{const eps=$('eps').value.split('\n').filter(l=>l.trim()).map((l,i)=>{const p=l.split('|');const url=p.pop().trim();return{name:p.join('|').trim()||'Episode '+(i+1),url}});
+ if(!$('title').value.trim()||!eps.length)return $('msg').textContent='Isi judul dan minimal satu episode.';
+ const f={id:$('pick').value||'f'+Date.now(),eps};keys.forEach(k=>f[k]=$(k).value.trim());
+ const i=F.findIndex(x=>x.id==f.id);i<0?F.unshift(f):F[i]=f;list(f.id);keep('Tersimpan. Unduh data.js lalu unggah ke hosting.')};
+$('del').onclick=()=>{if(!$('pick').value)return;if(!armed){armed=1;return $('msg').textContent='Tekan Hapus sekali lagi untuk memastikan.'}F=F.filter(x=>x.id!=$('pick').value);list();keep('Judul dihapus.')};
+$('dl').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['window.FILMS='+JSON.stringify(F,null,1)]));a.download='data.js';a.click()};
+list();
+</script>

@@ -1,0 +1,1 @@
+window.FILMS=[{"id":"contoh","title":"Contoh: Big Buck Bunny","type":"Anime","genre":"Animasi, komedi","poster":"","desc":"Video uji coba. Hapus lewat halaman admin.","eps":[{"name":"Episode 1","url":"https://www.youtube.com/watch?v=aqz-KE-bpKQ"}]}];
